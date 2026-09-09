@@ -6,6 +6,8 @@ Router - портативна Windows-програма для переадрес
 
 Так само можна запустити програму, яка створює повністю локальний сервер, і через Router перенаправити її TCP/UDP-трафік у тунель для одного або кількох інших пристроїв.
 
+[Завантажити архів релізу v1.0.0](https://github.com/botemm/LocalPortBridge/archive/refs/tags/v1.0.0.zip)
+
 ![Router interface](docs/screenshot.png)
 
 ## Можливості

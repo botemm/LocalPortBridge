@@ -31,13 +31,19 @@ LocalPortBridge — портативна Windows-програма, яка пер
 
 ## Збірка
 
-Потрібні Windows 10/11, Visual Studio з C++ та CMake. WebView2 SDK завантажується автоматично.
+Потрібна Visual Studio 2022 або 2026 з набором **Desktop development with C++** («Розробка класичних застосунків на C++»).
 
-```powershell
-.\build.ps1
-```
+1. Відкрийте `LocalPortBridge.sln`.
+2. Угорі виберіть `Release` і `x64` (або `Debug` для налагодження).
+3. **Build → Build Solution** (`Ctrl+Shift+B`). WebView2 SDK Visual Studio сама завантажить із NuGet.
 
-Готовий файл: `build\Release\LocalPortBridge.exe`.
+Готова програма: `bin\x64\Release\LocalPortBridge.exe` — один файл, його можна копіювати куди завгодно. У `Debug` поруч з'являється ще `WebView2Loader.dll`.
+
+Якщо перша збірка скаржиться, що WebView2 SDK немає: правою кнопкою на рішенні → **Restore NuGet Packages**, і зберіть ще раз.
+
+Тести — проєкт `bridge_tests` у тому ж рішенні (`bin\x64\Release\bridge_tests.exe`).
+
+З консолі все те саме робить `.\build.ps1` (або `.\build.ps1 -Configuration Debug`): збирає і запускає тести.
 
 ## Реліз
 
@@ -71,4 +77,4 @@ It is handy with ZeroTier, WireGuard and other VPN links: if a laptop can reach 
 - TCP + UDP, TCP only or UDP only; several UDP clients at once.
 - Rules wait and retry while a tunnel IP is missing or a port is busy.
 - Ukrainian and English interface.
-- Build with `.\build.ps1`; push a `v*` tag to publish a release.
+- Build: open `LocalPortBridge.sln` in Visual Studio 2022/2026 and build `Release|x64`, or run `.\build.ps1`. Push a `v*` tag to publish a release.

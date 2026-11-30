@@ -12,8 +12,11 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    strategy:
+      matrix:
+        configuration: [Debug, Release]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Check the UI script
         shell: bash
         run: |
@@ -22,13 +25,15 @@ jobs:
           node --check ui-check.js
       - name: Build and test
         shell: pwsh
-        run: ./build.ps1
+        run: ./build.ps1 -Configuration ${{ matrix.configuration }}
       - name: Package
+        if: matrix.configuration == 'Release'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path build/Release/LocalPortBridge.exe, README.md -DestinationPath dist/LocalPortBridge-win-x64.zip
-      - uses: actions/upload-artifact@v4
+          Compress-Archive -Path bin/x64/Release/LocalPortBridge.exe, README.md, CHANGELOG.md -DestinationPath dist/LocalPortBridge-win-x64.zip
+      - uses: actions/upload-artifact@v6
+        if: matrix.configuration == 'Release'
         with:
           name: LocalPortBridge-win-x64
           path: dist/LocalPortBridge-win-x64.zip
@@ -40,7 +45,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: LocalPortBridge-win-x64
       - name: Publish the GitHub release

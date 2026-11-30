@@ -1,8 +1,8 @@
 #include <winver.h>
 #include "resource.h"
 
-IDI_APP_ICON ICON "../assets/app.ico"
-IDR_UI_PAGE RCDATA "../ui/index.html"
+IDI_APP_ICON ICON "assets/app.ico"
+IDR_UI_PAGE RCDATA "ui/index.html"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION 1,1,0,0

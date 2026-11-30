@@ -1,6 +1,20 @@
+# Builds LocalPortBridge.sln with the installed Visual Studio and runs the tests.
+#   .\build.ps1                  Release build
+#   .\build.ps1 -Configuration Debug
+param(
+    [ValidateSet("Release", "Debug")]
+    [string]$Configuration = "Release"
+)
 $ErrorActionPreference = "Stop"
-
 Set-Location (Split-Path -Parent $MyInvocation.MyCommand.Path)
+
+$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+if (-not (Test-Path $vswhere)) { throw "Visual Studio is not installed." }
+# -prerelease also finds Visual Studio Insiders.
+$msbuild = & $vswhere -latest -prerelease -products * `
+    -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+    -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+if (-not $msbuild) { throw "Install the 'Desktop development with C++' workload in Visual Studio." }
 
 function Invoke-Step([scriptblock]$step) {
     & $step
@@ -8,14 +22,9 @@ function Invoke-Step([scriptblock]$step) {
     if ($LASTEXITCODE -ne 0) { throw "Build step failed with exit code $LASTEXITCODE" }
 }
 
-# Visual Studio Insiders is selected explicitly; otherwise CMake picks the installed version.
-$generator = @()
-if (Test-Path "C:\Program Files\Microsoft Visual Studio\18\Insiders\Common7\IDE\devenv.exe") {
-    $generator = @("-G", "Visual Studio 18 2026")
-}
-Invoke-Step { cmake -S . -B build @generator -A x64 }
-Invoke-Step { cmake --build build --config Release }
-Invoke-Step { ctest --test-dir build -C Release --output-on-failure }
+Invoke-Step { & $msbuild LocalPortBridge.sln -t:restore -p:RestorePackagesConfig=true -nologo -v:minimal }
+Invoke-Step { & $msbuild LocalPortBridge.sln -p:Configuration=$Configuration -p:Platform=x64 -m -nologo -v:minimal }
+Invoke-Step { & ".\bin\x64\$Configuration\bridge_tests.exe" }
 
 Write-Host ""
-Write-Host "Built: $PWD\build\Release\LocalPortBridge.exe"
+Write-Host "Built: $PWD\bin\x64\$Configuration\LocalPortBridge.exe"

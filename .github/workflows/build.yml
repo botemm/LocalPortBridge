@@ -45,18 +45,33 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v6
         with:
           name: LocalPortBridge-win-x64
+      - name: Write the release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          {
+            echo 'Завантажте `LocalPortBridge-win-x64.zip`, розпакуйте й запустіть `LocalPortBridge.exe`. Потрібен Microsoft Edge WebView2 Runtime (у Windows 11 уже є).'
+            # The section of CHANGELOG.md for this version ("## 1.1.0" for the tag v1.1.0).
+            awk -v heading="## ${TAG#v}" '$0 == heading {found = 1; next} found && /^## / {exit} found' CHANGELOG.md
+          } > notes.md
+          cat notes.md
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          # A release created on the website already exists: just attach the build to it.
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$TAG" LocalPortBridge-win-x64.zip --repo "$GITHUB_REPOSITORY" --clobber
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Created on the website: attach the build, and the notes if the description is empty.
+            gh release upload "$TAG" LocalPortBridge-win-x64.zip --clobber
+            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+              gh release edit "$TAG" --notes-file notes.md
+            fi
           else
-            gh release create "$TAG" LocalPortBridge-win-x64.zip --repo "$GITHUB_REPOSITORY" \
-              --title "LocalPortBridge $TAG" --generate-notes --verify-tag
+            gh release create "$TAG" LocalPortBridge-win-x64.zip --title "LocalPortBridge $TAG" \
+              --notes-file notes.md --verify-tag
           fi

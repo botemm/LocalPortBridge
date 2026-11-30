@@ -49,7 +49,7 @@ LocalPortBridge — портативна Windows-програма, яка пер
 
 GitHub Actions (`.github/workflows/build.yml`) збирає та тестує кожен push у `main`. Новий тег `v*` додатково публікує реліз з архівом `LocalPortBridge-win-x64.zip`. Тег можна створити двома способами:
 
-- на сайті: **Releases → Draft a new release**, ввести тег, наприклад `v1.1.0`, вибрати гілку `main` і натиснути **Publish release** — архів прикріпиться сам за кілька хвилин;
+- на сайті: **Releases → Draft a new release**, ввести тег, наприклад `v1.1.0`, вибрати гілку `main` і натиснути **Publish release** — за кілька хвилин до релізу додасться архів, а якщо опис залишити порожнім, то й список змін із `CHANGELOG.md`;
 - з консолі: `git tag v1.1.0` і `git push origin v1.1.0`.
 
 ## Примітки

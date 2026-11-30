@@ -1,16 +1,21 @@
 $ErrorActionPreference = "Stop"
 
-$root = Split-Path -Parent $MyInvocation.MyCommand.Path
-Set-Location $root
+Set-Location (Split-Path -Parent $MyInvocation.MyCommand.Path)
 
-if (Test-Path "C:\Program Files\Microsoft Visual Studio\18\Insiders\Common7\IDE\devenv.exe") {
-    $generator = "Visual Studio 18 2026"
-} else {
-    $generator = "Visual Studio 17 2022"
+function Invoke-Step([scriptblock]$step) {
+    & $step
+    # Native tools do not stop the script by themselves when they fail.
+    if ($LASTEXITCODE -ne 0) { throw "Build step failed with exit code $LASTEXITCODE" }
 }
 
-cmake -S . -B build -G $generator -A x64
-cmake --build build --config Release
+# Visual Studio Insiders is selected explicitly; otherwise CMake picks the installed version.
+$generator = @()
+if (Test-Path "C:\Program Files\Microsoft Visual Studio\18\Insiders\Common7\IDE\devenv.exe") {
+    $generator = @("-G", "Visual Studio 18 2026")
+}
+Invoke-Step { cmake -S . -B build @generator -A x64 }
+Invoke-Step { cmake --build build --config Release }
+Invoke-Step { ctest --test-dir build -C Release --output-on-failure }
 
 Write-Host ""
-Write-Host "Built: $root\build\Release\Router.exe"
+Write-Host "Built: $PWD\build\Release\LocalPortBridge.exe"

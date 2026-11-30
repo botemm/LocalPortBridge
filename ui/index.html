@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LocalPortBridge</title>
+<style>
+:root{color-scheme:dark;--bg:#0f141a;--panel:#171e26;--panel2:#111820;--line:#2a3441;--text:#edf3f8;--muted:#9eabb9;--accent:#42d392;--bad:#ff6b6b;--warn:#ffc857;--soft:#0d1218;--button:#263241}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:14px/1.45 "Segoe UI",Arial,sans-serif;color:var(--text)}
+.app{display:grid;grid-template-columns:minmax(300px,400px) 1fr;height:100vh}
+.side,.main{padding:20px;overflow:auto}
+.side{border-right:1px solid var(--line);background:var(--panel2)}
+h1{margin:0;font-size:24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+label{display:block;color:var(--muted);font-size:12px;margin:10px 0 5px}
+input,select{width:100%;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:9px;font:inherit}
+button{border:0;border-radius:6px;padding:8px 12px;font:700 13px "Segoe UI",Arial,sans-serif;cursor:pointer;background:var(--button);color:var(--text)}
+button:hover{filter:brightness(1.15)}
+button.primary,button.active{background:var(--accent);color:#06120c}
+button.danger{background:var(--bad);color:#210808}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{border:1px dashed var(--line);border-radius:8px;padding:9px;margin-top:8px;font-size:12px;color:var(--muted)}
+.hint:empty{display:none}
+code,.mono{font-family:Consolas,monospace;color:#9fe8c0;word-break:break-all}
+.rule{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;border-bottom:1px solid var(--line);padding:12px 0}
+.rule:last-child{border-bottom:0}
+.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px;font-size:12px;color:var(--muted)}
+.badge.ok{color:#88efb9;border-color:#2c6b4c}
+.badge.warn{color:var(--warn);border-color:#6b5626}
+.line{margin-top:5px;color:var(--muted)}
+.line button{padding:1px 8px;font-size:11px;margin-left:6px}
+.problem{color:var(--warn)}
+.error{color:var(--bad)}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+#message{min-height:20px;margin-top:8px}
+#guide li{margin:7px 0}
+#guide ol{padding-left:18px;margin:8px 0 0}
+@media(max-width:760px){.app{display:block;height:auto}.side{border-right:0}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="top">
+    <h1>LocalPortBridge</h1>
+    <div class="row"><button id="langUk">UA</button><button id="langEn">EN</button></div>
+  </div>
+
+  <form class="card" id="form">
+    <b id="formTitle"></b>
+    <label for="name" data-i18n="name"></label>
+    <input id="name" maxlength="80">
+    <label for="targetAddress" data-i18n="targetAddress"></label>
+    <input id="targetAddress" spellcheck="false" placeholder="rtsp://user:pass@192.168.1.10:554/stream">
+    <div class="hint" id="parsed"></div>
+    <label for="listenIp" data-i18n="listenIp"></label>
+    <select id="listenIp"></select>
+    <div class="pair">
+      <div><label for="listenPort" data-i18n="listenPort"></label><input id="listenPort" type="number" min="1" max="65535"></div>
+      <div><label for="protocol" data-i18n="protocol"></label>
+        <select id="protocol"><option value="both">TCP + UDP</option><option value="tcp">TCP</option><option value="udp">UDP</option></select></div>
+    </div>
+    <div class="hint" id="preview"></div>
+    <p class="row"><button class="primary" id="saveButton" type="submit"></button><button type="button" id="clearButton" data-i18n="clear"></button></p>
+    <div id="message" role="status"></div>
+  </form>
+
+  <div class="card" id="guide"></div>
+</aside>
+
+<main class="main">
+  <div class="top">
+    <div><h1 data-i18n="rulesTitle"></h1><div class="muted" id="summary"></div></div>
+    <div class="row"><button id="enableAll" data-i18n="enableAll"></button><button class="danger" id="disableAll" data-i18n="disableAll"></button></div>
+  </div>
+  <div class="hint problem" id="notice"></div>
+  <div class="card" id="rules"></div>
+</main>
+</div>
+
+<script>
+'use strict';
+
+const TEXT = {
+  uk: {
+    name: 'Назва правила', namePlaceholder: 'Камера 1',
+    targetAddress: 'Адреса сервісу, який треба відкрити',
+    listenIp: 'IP цього комп\'ютера, на якому відкрити доступ', listenPort: 'Порт на цьому комп\'ютері', protocol: 'Протокол',
+    newRule: 'Нове правило', editRule: 'Редагування правила', add: 'Додати правило', save: 'Зберегти зміни', clear: 'Очистити',
+    rulesTitle: 'Правила переадресації', enableAll: 'Увімкнути всі', disableAll: 'Вимкнути всі',
+    edit: 'Редагувати', enable: 'Увімкнути', disable: 'Вимкнути', remove: 'Видалити', copy: 'Копіювати', copied: 'Скопійовано',
+    confirmRemove: 'Видалити правило «{0}»?', noRules: 'Правил ще немає. Додайте перше у формі ліворуч.',
+    summary: 'Правил: {0}, працює: {1}', service: 'Сервіс', access: 'Доступ за адресою',
+    allAddresses: 'Усі адреси цього комп\'ютера (0.0.0.0)', offline: '{0} (зараз недоступна)',
+    loopback: 'тільки цей комп\'ютер',
+    forwardTo: 'Переадресація на', willOpen: 'Буде доступно за адресою',
+    pasteHint: 'Вставте повну адресу або IP:порт — програма сама визначить хост і порт.',
+    traffic: 'TCP-з\'єднань: {0} · UDP-клієнтів: {1} · передано: ↑ {2} ↓ {3}',
+    saved: 'Збережено.', skipped: 'Пропущено старих правил, які ця версія не підтримує: {0}. Копія збережена у rules.tsv.bak.',
+    state: {running: 'працює', starting: 'запускається', waiting: 'очікує', disabled: 'вимкнено'},
+    problem: {
+      port_busy: 'Порт уже зайнятий іншою програмою. Виберіть інший порт.',
+      port_denied: 'Windows не дозволяє відкрити цей порт (зайнятий або зарезервований системою).',
+      ip_unavailable: 'Цієї IP-адреси зараз немає на комп\'ютері (тунель або мережа не підключені). Чекаю на її появу.',
+      bind_failed: 'Не вдалося відкрити порт (код {0}). Пробую ще раз.',
+      resolve_failed: 'Не вдається знайти хост сервісу. Пробую ще раз.',
+      connect_failed: 'Сервіс не відповідає: перевірте його адресу та порт.'
+    },
+    error: {
+      empty: 'Вкажіть адресу сервісу.', format: 'Введіть повну адресу або формат IP:порт.',
+      no_port: 'Не бачу порту. Додайте його через двокрапку, наприклад :8080.', ipv6: 'IPv6 поки не підтримується.',
+      listen_ip: 'Виберіть IP цього комп\'ютера.', listen_port: 'Порт на цьому комп\'ютері має бути від 1 до 65535.',
+      target_host: 'Некоректний IP або хост сервісу.', target_port: 'Порт сервісу має бути від 1 до 65535.',
+      self_loop: 'Правило переадресовує порт сам на себе. Виберіть інший порт.',
+      conflict: 'Цей порт уже використовує правило «{0}».', not_found: 'Правило не знайдено.',
+      save_failed: 'Не вдалося записати rules.tsv. Перенесіть програму в папку з правом запису.',
+      unknown_command: 'Невідома команда.'
+    },
+    guide: '<b>Як користуватися</b><ol><li><b>Адреса сервісу</b> — те, що цей комп\'ютер уже бачить: камера в локальній мережі, веб-панель або локальний сервер (<code>127.0.0.1:8080</code>).</li><li><b>IP цього комп\'ютера</b> — адреса в тунелі (ZeroTier, WireGuard, інший VPN) або в мережі, звідки будуть підключатися.</li><li><b>Порт</b> — вільний порт на цьому комп\'ютері, наприклад <code>8551</code>.</li><li>На іншому пристрої відкрийте адресу з рядка «Доступ за адресою».</li></ol><p class="muted small">Для RTSP найнадійніше увімкнути в плеєрі <code>RTSP over TCP</code>. Переадресація працює, доки програма відкрита.</p>'
+  },
+  en: {
+    name: 'Rule name', namePlaceholder: 'Camera 1',
+    targetAddress: 'Address of the service to expose',
+    listenIp: 'IP of this computer to listen on', listenPort: 'Port on this computer', protocol: 'Protocol',
+    newRule: 'New rule', editRule: 'Editing rule', add: 'Add rule', save: 'Save changes', clear: 'Clear',
+    rulesTitle: 'Forwarding rules', enableAll: 'Enable all', disableAll: 'Disable all',
+    edit: 'Edit', enable: 'Enable', disable: 'Disable', remove: 'Delete', copy: 'Copy', copied: 'Copied',
+    confirmRemove: 'Delete the rule "{0}"?', noRules: 'No rules yet. Add the first one using the form on the left.',
+    summary: 'Rules: {0}, running: {1}', service: 'Service', access: 'Open it at',
+    allAddresses: 'All addresses of this computer (0.0.0.0)', offline: '{0} (currently unavailable)',
+    loopback: 'this computer only',
+    forwardTo: 'Forwarding to', willOpen: 'It will be available at',
+    pasteHint: 'Paste a full address or IP:port — the host and port are detected automatically.',
+    traffic: 'TCP connections: {0} · UDP clients: {1} · transferred: ↑ {2} ↓ {3}',
+    saved: 'Saved.', skipped: 'Old rules not supported by this version were skipped: {0}. A copy was kept in rules.tsv.bak.',
+    state: {running: 'running', starting: 'starting', waiting: 'waiting', disabled: 'disabled'},
+    problem: {
+      port_busy: 'Another program already uses this port. Choose a different one.',
+      port_denied: 'Windows does not allow opening this port (in use or reserved by the system).',
+      ip_unavailable: 'This computer does not have that IP right now (tunnel or network is down). Waiting for it.',
+      bind_failed: 'Could not open the port (code {0}). Retrying.',
+      resolve_failed: 'The service host cannot be resolved. Retrying.',
+      connect_failed: 'The service does not answer: check its address and port.'
+    },
+    error: {
+      empty: 'Enter the service address.', format: 'Enter a full address or IP:port.',
+      no_port: 'The port is missing. Add it after a colon, for example :8080.', ipv6: 'IPv6 is not supported yet.',
+      listen_ip: 'Choose an IP of this computer.', listen_port: 'The local port must be 1 to 65535.',
+      target_host: 'Invalid service IP or host.', target_port: 'The service port must be 1 to 65535.',
+      self_loop: 'The rule forwards a port to itself. Choose a different port.',
+      conflict: 'The rule "{0}" already uses this port.', not_found: 'Rule not found.',
+      save_failed: 'Could not write rules.tsv. Move the program to a writable folder.',
+      unknown_command: 'Unknown command.'
+    },
+    guide: '<b>How to use</b><ol><li><b>Service address</b> — something this computer can already reach: a LAN camera, a web panel or a local server (<code>127.0.0.1:8080</code>).</li><li><b>IP of this computer</b> — its address in the tunnel (ZeroTier, WireGuard, another VPN) or in the network you will connect from.</li><li><b>Port</b> — a free port on this computer, for example <code>8551</code>.</li><li>On the other device open the address shown in "Open it at".</li></ol><p class="muted small">For RTSP, enabling <code>RTSP over TCP</code> in the player is the most reliable option. Forwarding works while the program is open.</p>'
+  }
+};
+
+const DEFAULT_PORTS = {rtsp: 554, rtsps: 322, rtmp: 1935, http: 80, https: 443, ws: 80, wss: 443, ftp: 21, ssh: 22, mqtt: 1883, rdp: 3389, vnc: 5900};
+const FIRST_SUGGESTED_PORT = 8551;
+
+let state = {rules: [], addresses: [], language: 'uk', skippedRules: 0};
+let editId = 0;
+let renderedRules = '';
+let renderedAddresses = '';
+
+const $ = id => document.getElementById(id);
+const bridge = window.chrome && window.chrome.webview;
+
+function t(key, ...args) {
+  const value = key.split('.').reduce((node, part) => node && node[part], TEXT[state.language]) || key;
+  return value.replace(/\{(\d)\}/g, (_, i) => args[+i] ?? '');
+}
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+// Splits "scheme://user@host:port/path" or "host:port/path" into parts.
+function parseAddress(text) {
+  const raw = text.trim();
+  if (!raw) return {error: 'empty'};
+  const match = raw.match(/^(?:([a-z][a-z0-9+.-]*):\/\/(?:([^\/?#\s]*)@)?)?(\[[^\]]*\]|[^\/?#:\s\[\]@]+)(?::(\d+))?([\/?#]\S*)?$/i);
+  if (!match) return {error: (raw.match(/:/g) || []).length > 2 && !raw.includes('://') ? 'ipv6' : 'format'};
+  const [, scheme = '', user = '', host, portText, rest = ''] = match;
+  if (host.startsWith('[')) return {error: 'ipv6'};
+  const port = portText ? Number(portText) : DEFAULT_PORTS[scheme.toLowerCase()];
+  if (!port) return {error: 'no_port'};
+  if (port > 65535) return {error: 'target_port'};
+  return {raw, scheme, user, host, port, rest};
+}
+
+function buildAddress(parts, ip, port) {
+  const prefix = parts.scheme ? parts.scheme + '://' + (parts.user ? parts.user + '@' : '') : '';
+  return prefix + ip + ':' + port + (parts.rest || '');
+}
+
+// Addresses another device can actually use (0.0.0.0 itself cannot be opened).
+function reachableIps(listenIp) {
+  if (listenIp !== '0.0.0.0') return [listenIp];
+  const real = state.addresses.filter(a => !a.loopback).map(a => a.ip);
+  return real.length ? real : ['127.0.0.1'];
+}
+
+function send(command, fields = {}) {
+  if (bridge) bridge.postMessage(new URLSearchParams({cmd: command, ...fields}).toString());
+}
+
+function showMessage(text, isError) {
+  $('message').textContent = text;
+  $('message').className = isError ? 'error' : 'muted';
+}
+
+function fillListenIps(selected) {
+  const options = state.addresses.map(a => ({ip: a.ip, label: `${a.ip} — ${a.adapter}${a.loopback ? ' (' + t('loopback') + ')' : ''}`}));
+  options.push({ip: '0.0.0.0', label: t('allAddresses')});
+  if (selected && !options.some(o => o.ip === selected)) options.unshift({ip: selected, label: t('offline', selected)});
+  $('listenIp').innerHTML = options.map(o => `<option value="${esc(o.ip)}">${esc(o.label)}</option>`).join('');
+  if (selected) $('listenIp').value = selected;
+}
+
+function suggestedPort() {
+  let port = FIRST_SUGGESTED_PORT;
+  while (state.rules.some(r => r.listenPort === port)) port++;
+  return port;
+}
+
+function updatePreview() {
+  const parts = parseAddress($('targetAddress').value);
+  if (parts.error) {
+    $('parsed').textContent = parts.error === 'empty' ? t('pasteHint') : t('error.' + parts.error);
+    $('preview').textContent = '';
+    return parts;
+  }
+  $('parsed').innerHTML = `${esc(t('forwardTo'))}: <code>${esc(parts.host)}:${parts.port}</code>`;
+  const ip = $('listenIp').value;
+  const port = $('listenPort').value;
+  $('preview').innerHTML = ip && port
+    ? `${esc(t('willOpen'))}:<br>` + reachableIps(ip).map(a => `<code>${esc(buildAddress(parts, a, port))}</code>`).join('<br>')
+    : '';
+  return parts;
+}
+
+function updateFormTitles() {
+  $('formTitle').textContent = t(editId ? 'editRule' : 'newRule');
+  $('saveButton').textContent = t(editId ? 'save' : 'add');
+}
+
+function clearForm() {
+  editId = 0;
+  $('name').value = '';
+  $('targetAddress').value = '';
+  $('protocol').value = 'both';
+  $('listenPort').value = suggestedPort();
+  const current = $('listenIp').value;
+  const keep = current === '0.0.0.0' || state.addresses.some(a => a.ip === current);
+  fillListenIps(keep ? current : state.addresses.length ? state.addresses[0].ip : '0.0.0.0');
+  updateFormTitles();
+  updatePreview();
+}
+
+function editRule(rule) {
+  editId = rule.id;
+  $('name').value = rule.name;
+  $('targetAddress').value = rule.targetAddress || `${rule.targetHost}:${rule.targetPort}`;
+  $('protocol').value = rule.protocol;
+  $('listenPort').value = rule.listenPort;
+  fillListenIps(rule.listenIp);
+  updateFormTitles();
+  updatePreview();
+  showMessage('', false);
+}
+
+function formatBytes(bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let unit = 0;
+  while (bytes >= 1024 && unit < units.length - 1) { bytes /= 1024; unit++; }
+  return `${unit ? bytes.toFixed(1) : bytes} ${units[unit]}`;
+}
+
+function ruleHtml(r) {
+  const parts = parseAddress(r.targetAddress || '');
+  const shown = parts.error || parts.host !== r.targetHost || parts.port !== r.targetPort
+    ? {scheme: '', user: '', rest: ''} : parts;
+  const service = r.targetAddress || `${r.targetHost}:${r.targetPort}`;
+  const problem = r.problem || r.targetProblem;
+  const badge = r.state === 'running' ? (r.targetProblem ? 'warn' : 'ok') : r.state === 'disabled' ? '' : 'warn';
+  const links = reachableIps(r.listenIp).map(ip => {
+    const address = buildAddress(shown, ip, r.listenPort);
+    return `<div class="line">${esc(t('access'))}: <span class="mono">${esc(address)}</span><button data-copy="${esc(address)}">${esc(t('copy'))}</button></div>`;
+  }).join('');
+  const protocol = r.protocol === 'both' ? 'TCP + UDP' : r.protocol.toUpperCase();
+  return `<div class="rule"><div>
+    <b>${esc(r.name)}</b><span class="badge ${badge}">${esc(t('state.' + r.state))}</span><span class="badge">${protocol}</span>
+    <div class="line">${esc(t('service'))}: <span class="mono">${esc(service)}</span></div>${links}
+    ${problem ? `<div class="line problem">${esc(t('problem.' + problem, r.errorCode))}</div>` : ''}
+    ${r.state === 'running' ? `<div class="line small">${esc(t('traffic', r.tcpConnections, r.udpClients, formatBytes(r.bytesToTarget), formatBytes(r.bytesToClient)))}</div>` : ''}
+  </div><div class="row">
+    <button data-action="edit" data-id="${r.id}">${esc(t('edit'))}</button>
+    <button data-action="toggle" data-id="${r.id}">${esc(t(r.enabled ? 'disable' : 'enable'))}</button>
+    <button class="danger" data-action="delete" data-id="${r.id}">${esc(t('remove'))}</button>
+  </div></div>`;
+}
+
+function renderRules() {
+  const running = state.rules.filter(r => r.state === 'running').length;
+  $('summary').textContent = t('summary', state.rules.length, running);
+  $('notice').textContent = state.skippedRules ? t('skipped', state.skippedRules) : '';
+  const html = state.rules.map(ruleHtml).join('') || `<span class="muted">${esc(t('noRules'))}</span>`;
+  // Rebuild only on change, so buttons do not get replaced under the mouse.
+  if (html !== renderedRules) $('rules').innerHTML = renderedRules = html;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = state.language;
+  document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
+  $('name').placeholder = t('namePlaceholder');
+  $('guide').innerHTML = TEXT[state.language].guide;
+  $('langUk').classList.toggle('active', state.language === 'uk');
+  $('langEn').classList.toggle('active', state.language === 'en');
+  updateFormTitles();
+  fillListenIps($('listenIp').value);
+  updatePreview();
+  renderedRules = '';
+  renderRules();
+}
+
+function receive(reply) {
+  const firstReply = renderedAddresses === '';
+  const languageChanged = state.language !== reply.language;
+  state = reply;
+  const addresses = JSON.stringify(reply.addresses);
+  if (firstReply) {
+    renderedAddresses = addresses;
+    clearForm();
+    applyLanguage();
+  } else if (languageChanged) {
+    showMessage('', false);
+    applyLanguage();
+  } else if (addresses !== renderedAddresses) {
+    renderedAddresses = addresses;
+    fillListenIps($('listenIp').value);
+    updatePreview();
+  }
+
+  if (reply.command === 'save') {
+    if (!reply.error || reply.error === 'save_failed') clearForm();
+    showMessage(reply.error ? t('error.' + reply.error, reply.errorDetail) : t('saved'), !!reply.error);
+  } else if (reply.error) {
+    showMessage(t('error.' + reply.error, reply.errorDetail), true);
+  }
+  if (editId && !state.rules.some(r => r.id === editId)) clearForm();
+  renderRules();
+}
+
+function copyText(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  document.body.appendChild(area);
+  area.select();
+  document.execCommand('copy');
+  area.remove();
+}
+
+$('form').addEventListener('submit', event => {
+  event.preventDefault();
+  const parts = updatePreview();
+  if (parts.error) return showMessage(t('error.' + parts.error), true);
+  send('save', {
+    id: editId, name: $('name').value.trim(), protocol: $('protocol').value,
+    listenIp: $('listenIp').value, listenPort: $('listenPort').value,
+    targetHost: parts.host, targetPort: parts.port, targetAddress: parts.raw
+  });
+});
+$('targetAddress').addEventListener('input', updatePreview);
+$('listenIp').addEventListener('change', updatePreview);
+$('listenPort').addEventListener('input', updatePreview);
+$('clearButton').addEventListener('click', () => { clearForm(); showMessage('', false); });
+$('enableAll').addEventListener('click', () => send('enable_all'));
+$('disableAll').addEventListener('click', () => send('disable_all'));
+$('langUk').addEventListener('click', () => send('language', {value: 'uk'}));
+$('langEn').addEventListener('click', () => send('language', {value: 'en'}));
+$('rules').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.copy) {
+    copyText(button.dataset.copy);
+    button.textContent = t('copied');
+    return;
+  }
+  const rule = state.rules.find(r => r.id === Number(button.dataset.id));
+  if (!rule) return;
+  if (button.dataset.action === 'edit') editRule(rule);
+  else if (button.dataset.action === 'toggle') send('toggle', {id: rule.id});
+  else if (confirm(t('confirmRemove', rule.name))) send('delete', {id: rule.id});
+});
+
+applyLanguage();
+if (bridge) {
+  bridge.addEventListener('message', event => receive(JSON.parse(event.data)));
+  send('state');
+  setInterval(() => send('state'), 1500);
+}
+</script>
+</body>
+</html>

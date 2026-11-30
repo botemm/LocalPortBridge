@@ -1,0 +1,51 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the UI script
+        shell: bash
+        run: |
+          tr -d '\r' < ui/index.html | sed -n '/^<script>$/,/^<\/script>$/p' | sed '1d;$d' > ui-check.js
+          test -s ui-check.js
+          node --check ui-check.js
+      - name: Build and test
+        shell: pwsh
+        run: ./build.ps1
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path build/Release/LocalPortBridge.exe, README.md -DestinationPath dist/LocalPortBridge-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocalPortBridge-win-x64
+          path: dist/LocalPortBridge-win-x64.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LocalPortBridge-win-x64
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" LocalPortBridge-win-x64.zip
+          --repo "$GITHUB_REPOSITORY" --title "LocalPortBridge $GITHUB_REF_NAME" --generate-notes --verify-tag

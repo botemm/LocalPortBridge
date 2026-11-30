@@ -1,74 +1,76 @@
-# Router
+# LocalPortBridge
 
-Router - портативна Windows-програма для переадресації конкретного `IP:port` на інший локальний `IP:port`.
+LocalPortBridge — портативна Windows-програма, яка переадресовує конкретний `IP:порт` на інший `IP:порт` (TCP та UDP).
 
-Вона особливо зручна разом із тунелями на кшталт ZeroTier, WireGuard або інших VPN. Наприклад, якщо вдома чи на об'єкті є пристрій у локальній мережі, а цей ноутбук його бачить, Router може "видати" потрібний сервіс у тунель. Інший комп'ютер тоді підключається не напряму до локальної мережі, а до IP цього ноутбука в тунелі.
+Вона особливо зручна разом із тунелями на кшталт ZeroTier, WireGuard або інших VPN. Якщо вдома чи на об'єкті є пристрій у локальній мережі, а цей ноутбук його бачить, програма може відкрити потрібний сервіс у тунель. Інший комп'ютер тоді підключається не напряму до локальної мережі, а до IP цього ноутбука в тунелі.
 
-Так само можна запустити програму, яка створює повністю локальний сервер, і через Router перенаправити її TCP/UDP-трафік у тунель для одного або кількох інших пристроїв.
+Так само можна запустити програму, яка створює повністю локальний сервер, і перенаправити її трафік у тунель для одного або кількох інших пристроїв.
 
-[Завантажити архів релізу v1.0.0](https://github.com/botemm/LocalPortBridge/archive/refs/tags/v1.0.0.zip)
+[Завантажити останній реліз](https://github.com/botemm/LocalPortBridge/releases/latest)
 
-![Router interface](docs/screenshot.png)
+![LocalPortBridge](docs/screenshot.png)
 
 ## Можливості
 
-- Додавання, редагування, вимкнення та видалення правил.
-- Зміни застосовуються одразу, без перезапуску програми.
-- Поле "Що розшарити" приймає повний URL або формат `IP:port`.
-- Вибір локального IP, на якому буде доступний сервіс.
-- Одне правило автоматично слухає TCP і UDP на вибраному порту.
-- Правила зберігаються у `rules.tsv` поруч із `Router.exe`.
-- В інтерфейсі є українська інструкція та перемикач на English.
+- Додавання, редагування, вимкнення та видалення правил; зміни застосовуються одразу.
+- Поле адреси приймає повний URL (`rtsp://…`, `http://…`) або `IP:порт`.
+- Список IPv4-адрес комп'ютера оновлюється сам, коли тунель підключається або відключається.
+- Протокол правила: TCP + UDP (типово), лише TCP або лише UDP.
+- Кілька UDP-клієнтів одночасно, кожен отримує свої відповіді.
+- Якщо IP тунелю ще не з'явився або порт зайнятий, правило чекає і пробує ще раз.
+- Стан правила, кількість з'єднань і обсяг трафіку.
+- Український та англійський інтерфейс.
+- Правила зберігаються у `rules.tsv` поруч із `LocalPortBridge.exe`.
 
 ## Приклад
 
 ```text
-192.168.1.110:8551 -> 192.168.1.10:554
-192.168.1.110:8088 -> 127.0.0.1:8080
+10.147.17.5:8551 -> 192.168.1.10:554     камера з локальної мережі в тунель
+10.147.17.5:8088 -> 127.0.0.1:8080       локальний веб-сервер цього комп'ютера
 ```
 
-Перший приклад може видати RTSP-камеру в тунель. Другий може видати локальний веб-сервер, який працює тільки на цьому комп'ютері.
-
 ## Збірка
+
+Потрібні Windows 10/11, Visual Studio з C++ та CMake. WebView2 SDK завантажується автоматично.
 
 ```powershell
 .\build.ps1
 ```
 
-Готовий файл:
+Готовий файл: `build\Release\LocalPortBridge.exe`.
 
-```text
-build\Release\Router.exe
-```
+## Реліз
 
-Згенерований Visual Studio проєкт:
+GitHub Actions (`.github/workflows/build.yml`) збирає та тестує кожен push у `main`. Тег `v*` додатково створює реліз з архівом:
 
-```text
-build\Router.slnx
+```powershell
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 ## Примітки
 
-- WebView2 UI використовує локальний control server на першому вільному порту, починаючи з `19188`.
-- Windows Firewall може попросити дозвіл, коли програма відкриває публічний listen port.
-- Це user-mode port relay. Він працює з TCP/UDP портами, але не замінює повноцінний VPN/router.
-- ICMP/ping і протоколи без портів не входять у `IP:port` переадресацію.
-- Для RTSP часто найнадійніше увімкнути `RTSP over TCP` у плеєрі.
+- Для інтерфейсу потрібен Microsoft Edge WebView2 Runtime (у Windows 11 він уже є).
+- Windows Firewall може попросити дозвіл, коли програма відкриває порт.
+- Переадресація працює, доки програма відкрита.
+- Це user-mode port relay. Він не замінює VPN або роутер; ICMP/ping не переадресовується.
+- Сервіс бачить підключення від імені цього комп'ютера, а не з IP клієнта.
+- Протоколи, які відкривають додаткові порти (наприклад RTSP over UDP), потребують налаштування: у плеєрі увімкніть `RTSP over TCP`.
+- Підтримується лише IPv4.
+
+## Перехід з версії 1.0
+
+Покладіть новий `LocalPortBridge.exe` у стару папку: `rules.tsv` прочитається. Приховані правила типу `ipshare` (NAT через PowerShell), яких не було в інтерфейсі, більше не підтримуються; їхня копія залишається в `rules.tsv.bak`. Якщо вони колись створювали NAT, перевірте `Get-NetNat` і видаліть записи `ShiRouter_*` командою `Remove-NetNat`.
 
 ## English
 
-Router is a portable Windows IP:port forwarder with a WebView2 control panel.
+LocalPortBridge is a portable Windows TCP/UDP port forwarder with a WebView2 control panel.
 
-It is especially useful with tunnels such as ZeroTier, WireGuard, or other VPN links. If a laptop can reach a local device at home or on site, Router can expose a selected service through the tunnel so another computer can access it via the laptop's tunnel IP.
+It is handy with ZeroTier, WireGuard and other VPN links: if a laptop can reach a device on the local network, LocalPortBridge can expose that one service on the laptop's tunnel IP. It can also expose a server that only listens on `127.0.0.1`.
 
-You can also run an application that creates a local-only server and use Router to forward its TCP/UDP traffic into the tunnel for one or more other devices.
-
-Features:
-
-- Add, edit, disable, and delete forwarding rules.
-- Changes apply immediately.
-- The source field accepts a full URL or `IP:port`.
-- Local IPv4 address dropdown for the listen side.
-- One rule listens on both TCP and UDP on the selected port.
-- Rules are stored in `rules.tsv` next to `Router.exe`.
-- The UI includes Ukrainian instructions with an English toggle.
+- Rules apply immediately and are stored in `rules.tsv` next to the executable.
+- Paste a full URL or `IP:port`.
+- TCP + UDP, TCP only or UDP only; several UDP clients at once.
+- Rules wait and retry while a tunnel IP is missing or a port is busy.
+- Ukrainian and English interface.
+- Build with `.\build.ps1`; push a `v*` tag to publish a release.

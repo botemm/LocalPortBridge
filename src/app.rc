@@ -1,0 +1,28 @@
+#include <winver.h>
+#include "resource.h"
+
+IDI_APP_ICON ICON "../assets/app.ico"
+IDR_UI_PAGE RCDATA "../ui/index.html"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "LocalPortBridge"
+            VALUE "FileVersion", "1.1.0"
+            VALUE "OriginalFilename", "LocalPortBridge.exe"
+            VALUE "ProductName", "LocalPortBridge"
+            VALUE "ProductVersion", "1.1.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

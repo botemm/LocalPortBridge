@@ -1,5 +1,5 @@
 build/
-_trash_build/
+dist/
 out/
 .vs/
 .vscode/
@@ -10,8 +10,10 @@ out/
 *.VC.VC.opendb
 
 rules.tsv
+rules.tsv.bak
+rules.tsv.tmp
+settings.ini
 WebView2UserData/
-router_apply_*.ps1
 
 *.exe
 *.dll
